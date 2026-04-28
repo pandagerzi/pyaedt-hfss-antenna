@@ -1,0 +1,57 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# AEDT 仿真产物(这些不是 skill 内容,跑模板时会生成)
+*.aedt
+*.aedtz
+*.aedtresults/
+*.aedtlock
+*.aedb/
+*.lock
+*.exp
+*.cache/
+*.lock.txt
+ansys_*.log
+pyaedt*.log
+
+# 本地输出
+out/
+out_ff/
+out_param/
+*.s1p
+*.s2p
+*.s3p
+*.s4p
+*.csv
+*.png
+*.jpg
+*.jpeg
+
+# 评测/工作区(skill-creator 产物)
+*-workspace/
+evals/

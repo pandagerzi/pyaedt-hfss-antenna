@@ -1,0 +1,21 @@
+{
+  "name": "pyaedt-hfss-antenna",
+  "version": "0.1.0",
+  "description": "Drive Ansys HFSS / AEDT antenna and RF simulations via PyAEDT — env handshake, standard simulation pipeline, and ready-to-adapt templates for S-parameters, far-field patterns, and parametric sweeps.",
+  "author": "WishingCat",
+  "homepage": "https://github.com/WishingCat/pyaedt-hfss-antenna",
+  "repository": "https://github.com/WishingCat/pyaedt-hfss-antenna",
+  "license": "MIT",
+  "keywords": [
+    "ansys",
+    "hfss",
+    "aedt",
+    "pyaedt",
+    "antenna",
+    "rf",
+    "electromagnetic",
+    "simulation",
+    "s-parameters",
+    "far-field"
+  ]
+}
