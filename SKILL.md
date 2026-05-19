@@ -71,9 +71,10 @@ description: 用 PyAEDT 驱动 Ansys HFSS / AEDT 完成天线与 RF 仿真自动
 
 ### 第一次接到天线/RF 仿真任务时
 
-1. **先读 `references/environment-setup.md`** —— 弄清用户机器上 AEDT 是哪个版本、Python 是哪个版本、要不要装 pyaedt。如果不清楚,运行 `scripts/check_env.py`。
-2. **再读 `references/antenna-workflow.md`** —— 这里是上面那条主线的"放大版",每一步给出 API 用法和常用参数。
-3. **遇到报错前先扫一眼 `references/common-pitfalls.md`** —— 80% 的"连不上 / 跑不动 / 结果不对"都列在这里。
+1. **先检查本机配置** —— 如果仓库根目录没有 `local.config.yaml`,或里面的 AEDT/Python 路径不存在,先运行 `scripts/check_env.py --init`,询问用户正确路径并写入本机配置。
+2. **再读 `references/environment-setup.md`** —— 弄清用户机器上 AEDT 是哪个版本、Python 是哪个版本、要不要装 pyaedt。不清楚时运行 `scripts/check_env.py`。
+3. **再读 `references/antenna-workflow.md`** —— 这里是上面那条主线的"放大版",每一步给出 API 用法和常用参数。
+4. **遇到报错前先扫一眼 `references/common-pitfalls.md`** —— 80% 的"连不上 / 跑不动 / 结果不对"都列在这里。
 
 ### 写代码时
 
@@ -87,12 +88,19 @@ description: 用 PyAEDT 驱动 Ansys HFSS / AEDT 完成天线与 RF 仿真自动
 
 模板都是**可独立运行的脚本**,顶部统一暴露 `PROJECT_PATH / DESIGN_NAME / FREQ_*` 等参数,先改顶部,再改中间几何/边界部分。
 
+本机 AEDT/Python 路径不要写进模板或提交到 Git。提交 `config.example.yaml` 作为格式说明,真实机器路径写入被忽略的 `local.config.yaml`。换机器后重新运行:
+
+```bash
+python scripts/check_env.py --init
+```
+
 ### 关键原则
 
 - **先小后大**:第一次跑任何脚本,把网格 `MaximumPasses` 设成 3-5,扫频点设成 21,先跑通流水线再加密。一次到位会浪费几小时。
 - **永远 release_desktop**:不释放许可证 = 下次启动报错。脚本结尾用 `try/finally` 包住。
 - **non_graphical 默认 True**:除非要看几何/调试,否则不开 GUI,省内存且能并行。
 - **路径用绝对路径**:相对路径在 AEDT 进程里不一定指向你以为的目录。
+- **本机路径进 local.config**:AEDT exe、Python exe、默认核数等属于机器配置,不要硬编码到 skill 知识文件里。
 - **变量优先**:任何一个"可能要改"的尺寸,先建成变量,别写死字面量,否则后面参扫要重写。
 
 ## 安装 pyaedt(如果还没装)
@@ -119,6 +127,8 @@ pip install pyaedt==0.13.3     # AEDT 2024 R2
 ```
 pyaedt-hfss-antenna/
 ├── SKILL.md                          ← 你正在读这个
+├── config.example.yaml               ← 可提交的本机配置示例
+├── local.config.yaml                 ← 本机真实路径,Git 忽略
 ├── references/
 │   ├── environment-setup.md          ← 版本对照、安装、gRPC/COM、许可证
 │   ├── antenna-workflow.md           ← 主线工作流的 API 详解
@@ -128,7 +138,8 @@ pyaedt-hfss-antenna/
 │   ├── far_field_pattern.py          ← 远场方向图/增益
 │   └── parametric_sweep.py           ← 变量参扫
 └── scripts/
-    └── check_env.py                  ← 探测本机 AEDT/Python/pyaedt
+    ├── check_env.py                  ← 探测/初始化本机 AEDT/Python/pyaedt
+    └── env_config.py                 ← 读写 local.config.yaml
 ```
 
 读取顺序建议:本文 → environment-setup → 模板顶部说明 → antenna-workflow(用到哪步看哪步)→ 出问题查 common-pitfalls。

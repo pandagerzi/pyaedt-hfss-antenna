@@ -1,0 +1,16 @@
+# Example machine-local runtime configuration for this skill.
+# Copy to local.config.yaml or run:
+#   python scripts/check_env.py --init
+
+aedt:
+  exe: "D:/ANSYS Inc/v261/AnsysEM/ansysedt.exe"
+  version: "2026.1"
+  ansysem_root: "D:/ANSYS Inc/v261/AnsysEM"
+
+python:
+  exe: "D:/Anaconda/envs/HFFS_Agent/python.exe"
+
+runtime:
+  default_non_graphical: true
+  default_cores: 8
+  new_desktop: true

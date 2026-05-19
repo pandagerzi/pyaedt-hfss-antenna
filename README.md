@@ -11,6 +11,8 @@
 ```
 pyaedt-hfss-antenna/
 ├── SKILL.md                          # 主入口:何时触发 + 9 步标准工作流
+├── config.example.yaml               # 可提交的本机环境配置示例
+├── local.config.yaml                 # 本机真实 AEDT/Python 路径,Git 忽略
 ├── references/
 │   ├── environment-setup.md          # 版本对照、安装、gRPC/COM、license
 │   ├── antenna-workflow.md           # 主线 9 步的 API 详解
@@ -20,7 +22,8 @@ pyaedt-hfss-antenna/
 │   ├── far_field_pattern.py          # 远场方向图 + 增益 + 辐射效率
 │   └── parametric_sweep.py           # 变量参扫(native + Python loop)
 ├── scripts/
-│   └── check_env.py                  # 探测本机 AEDT/Python/pyaedt
+│   ├── check_env.py                  # 探测/初始化本机 AEDT/Python/pyaedt
+│   └── env_config.py                 # 读写 local.config.yaml
 └── .claude-plugin/plugin.json        # Claude Code 插件清单
 ```
 
@@ -102,7 +105,21 @@ and follow its workflow for any HFSS / antenna simulation task.
 
 ## Verify install
 
-在装完之后,跑一下环境检测:
+在装完之后,先生成本机配置:
+
+```bash
+python ~/.claude/skills/pyaedt-hfss-antenna/scripts/check_env.py --init
+```
+
+请在终端里运行这条命令,因为探测不到或路径失效时它会交互式提问。它会自动探测常见 AEDT/Python 路径;需要人工确认时,会询问你正确的:
+
+- `ansysedt.exe` 路径
+- AEDT 版本,例如 `2026.1`
+- Python 解释器路径,例如某个 conda/env 里的 `python.exe`
+
+真实路径会写入仓库根目录的 `local.config.yaml`。这个文件被 `.gitignore` 忽略,不会提交到 GitHub。换机器后重新跑一次 `--init` 即可。
+
+之后跑环境检测:
 
 ```bash
 python ~/.claude/skills/pyaedt-hfss-antenna/scripts/check_env.py
@@ -120,9 +137,16 @@ python ~/.claude/skills/pyaedt-hfss-antenna/scripts/check_env.py
 [pyaedt]  0.18.x
 
 --- AEDT installations ---
-  v252 (2025 R2)
-      path : C:\Program Files\AnsysEM\v252\Win64
-      pyaedt 推荐版本:>=0.18
+  v261 (2026 R1)
+      path : D:\ANSYS Inc\v261\AnsysEM
+      pyaedt 推荐版本:>=0.24
+
+--- Local runtime config ---
+  file : .../pyaedt-hfss-antenna/local.config.yaml
+  AEDT : D:/ANSYS Inc/v261/AnsysEM/ansysedt.exe
+  ver  : 2026.1
+  py   : D:/Anaconda/envs/HFFS_Agent/python.exe
+  status: ok
 ```
 
 如果 `[pyaedt] NOT INSTALLED`,装一下:
@@ -133,6 +157,50 @@ pip install "pyaedt[all]"
 
 ---
 
+## Machine-local config
+
+这个 skill 把两类东西分开管理:
+
+- **仓库知识**: `SKILL.md`、`references/`、`templates/`、`scripts/`、`config.example.yaml`,可以提交到 Git
+- **本机环境**: AEDT 安装路径、Python 解释器路径、默认核数等,写入 `local.config.yaml`,不要提交
+
+示例:
+
+```yaml
+aedt:
+  exe: "D:/ANSYS Inc/v261/AnsysEM/ansysedt.exe"
+  version: "2026.1"
+  ansysem_root: "D:/ANSYS Inc/v261/AnsysEM"
+
+python:
+  exe: "D:/Anaconda/envs/HFFS_Agent/python.exe"
+
+runtime:
+  default_non_graphical: true
+  default_cores: 8
+  new_desktop: true
+```
+
+常用命令:
+
+```bash
+# 首次使用 / 换机器 / 路径失效时
+python scripts/check_env.py --init
+
+# 只检查当前机器配置
+python scripts/check_env.py
+
+# 单独查看或校验配置
+python scripts/env_config.py --show
+python scripts/env_config.py --validate
+```
+
+如果你在没有交互输入的后台环境里运行 `--init`,脚本会停止并提示你到终端里重新运行,不会写入半坏的配置。
+
+agent 使用这个 skill 时,如果发现 `local.config.yaml` 不存在或路径无效,应先运行 `scripts/check_env.py --init` 并向使用者询问正确路径。
+
+---
+
 ## Usage examples
 
 装好后随便起一段对话:
@@ -140,10 +208,11 @@ pip install "pyaedt[all]"
 > "我有一个 2.45 GHz 的微带贴片天线工程在 D:\sim\patch.aedt,帮我扫频 2-3 GHz 提取 S11、谐振频率和 -10 dB 带宽。"
 
 agent 会:
-1. 先读 `SKILL.md` 找到对应模板 → `templates/sparam_extraction.py`
-2. 复制模板,改顶部 `PROJECT_PATH / DESIGN_NAME / FREQ_*` 参数
-3. 必要时查 `references/antenna-workflow.md` 了解 API 细节
-4. 报错时查 `references/common-pitfalls.md`
+1. 先确认 `local.config.yaml` 存在且 AEDT/Python 路径有效
+2. 读 `SKILL.md` 找到对应模板 → `templates/sparam_extraction.py`
+3. 复制模板,改顶部 `PROJECT_PATH / DESIGN_NAME / FREQ_*` 参数
+4. 必要时查 `references/antenna-workflow.md` 了解 API 细节
+5. 报错时查 `references/common-pitfalls.md`
 
 更多触发短语:
 
@@ -158,6 +227,7 @@ agent 会:
 ## Tips
 
 - **第一次跑任何脚本**先用粗网格(`MaximumPasses=3, num_of_freq_points=21`)走通流水线,再加密。
+- **换机器先跑** `python scripts/check_env.py --init`,不要把旧机器路径提交进仓库。
 - 永远 `release_desktop()`,否则 license 会泄漏。模板里都已经用 `try/finally` 包好。
 - 中文路径会让 PyAEDT 跨进程通信不稳定,**项目路径用英文**。
 - 远程 gRPC 连接需要在远端用 `ansysedt.exe -grpcsrv <port>` 启动 server。

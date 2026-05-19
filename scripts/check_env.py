@@ -4,15 +4,25 @@
 
 用法:
     python check_env.py
+    python check_env.py --init
 """
 
 from __future__ import annotations
 
+import argparse
 import os
 import sys
 import platform
 import subprocess
 from pathlib import Path
+
+from env_config import (
+    LOCAL_CONFIG,
+    apply_detected_defaults,
+    init_or_repair_config,
+    load_config,
+    validate_config,
+)
 
 
 # AEDT 数字代号 -> 商业版本名
@@ -64,6 +74,8 @@ def find_aedt_installs() -> list[tuple[str, str, Path]]:
         base_candidates = [
             Path(r"C:\Program Files\AnsysEM"),
             Path(r"C:\Program Files\AnsysEM\AnsysEM"),
+            Path(r"D:\ANSYS Inc"),
+            Path(r"C:\ANSYS Inc"),
         ]
         for base in base_candidates:
             if not base.exists():
@@ -75,9 +87,15 @@ def find_aedt_installs() -> list[tuple[str, str, Path]]:
                 name = child.name.lower()
                 for code in VERSION_MAP:
                     if name.startswith(f"v{code}"):
-                        path = child / "Win64"
-                        if path.exists() and (code, VERSION_MAP[code], path) not in found:
-                            found.append((code, VERSION_MAP[code], path))
+                        path_candidates = [
+                            child / "Win64",
+                            child / "AnsysEM",
+                            child / "AnsysEM" / "Win64",
+                        ]
+                        for path in path_candidates:
+                            exe = path / "ansysedt.exe"
+                            if exe.exists() and (code, VERSION_MAP[code], path) not in found:
+                                found.append((code, VERSION_MAP[code], path))
 
     elif sys_name == "Linux":
         for code in VERSION_MAP:
@@ -120,7 +138,62 @@ def get_python_version() -> str:
     return f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
 
 
+def get_configured_python_pyaedt(python_exe: str) -> str | None:
+    exe = Path(python_exe)
+    if not exe.exists():
+        return None
+    code = (
+        "import importlib; "
+        "m=importlib.import_module('ansys.aedt.core'); "
+        "print(getattr(m, '__version__', 'unknown'))"
+    )
+    try:
+        result = subprocess.run(
+            [str(exe), "-c", code],
+            text=True,
+            capture_output=True,
+            timeout=20,
+            check=False,
+        )
+    except Exception:
+        return None
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip() or "unknown"
+
+
+def print_local_config_status() -> None:
+    config = apply_detected_defaults(load_config())
+    errors = validate_config(config)
+    print("\n--- Local runtime config ---")
+    print(f"  file : {LOCAL_CONFIG}")
+    print(f"  AEDT : {config['aedt'].get('exe')}")
+    print(f"  ver  : {config['aedt'].get('version')}")
+    print(f"  py   : {config['python'].get('exe')}")
+    configured_pyaedt = get_configured_python_pyaedt(str(config["python"].get("exe") or ""))
+    if configured_pyaedt:
+        print(f"  pyaedt in configured Python: {configured_pyaedt}")
+    if errors:
+        print("  status: needs repair")
+        for error in errors:
+            print(f"    - {error}")
+        print("  fix   : python scripts/check_env.py --init")
+    else:
+        print("  status: ok")
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Check AEDT/PyAEDT environment for this skill.")
+    parser.add_argument("--init", action="store_true", help="create or repair local.config.yaml")
+    args = parser.parse_args()
+
+    if args.init:
+        try:
+            init_or_repair_config(interactive=sys.stdin.isatty())
+        except RuntimeError as exc:
+            print(f"[err] {exc}")
+            return 1
+
     print("=" * 60)
     print(" PyAEDT environment check")
     print("=" * 60)
@@ -159,6 +232,8 @@ def main() -> int:
     print(f"\n[推荐] 优先使用 AEDT {top_name},pyaedt 装 {PYAEDT_REC.get(top_code, '最新')}")
     print(f"\n        在 Hfss(...) 里这样指定:")
     print(f"        hfss = Hfss(version=\"{top_code[0:2]}.{top_code[2]}\", ...)")
+
+    print_local_config_status()
 
     return 0
 

@@ -52,6 +52,10 @@ out_param/
 *.jpg
 *.jpeg
 
+# 本机环境配置(每台机器不同,不要提交)
+local.config.yaml
+*.local.yaml
+
 # 评测/工作区(skill-creator 产物)
 *-workspace/
 evals/
