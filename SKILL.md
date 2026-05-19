@@ -50,7 +50,7 @@ description: 用 PyAEDT 驱动 Ansys HFSS / AEDT 完成天线与 RF 仿真自动
 
 [6] 求解设置     →  setup = hfss.create_setup("Setup1", Frequency="3GHz",
                                              MaximumPasses=15, MaxDeltaS=0.02)
-                   sweep = setup.create_linear_count_sweep(
+                   sweep = setup.create_frequency_sweep(
                        unit="GHz", start_frequency=2, stop_frequency=6,
                        num_of_freq_points=401, sweep_type="Interpolating")
 

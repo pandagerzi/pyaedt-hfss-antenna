@@ -172,6 +172,21 @@ hfss.lumped_port(
 )
 ```
 
+微带线内凹馈电等需要显式积分线坐标时,PyAEDT 0.27.1 建议传当前模型单位下的纯数字坐标,不要传 `"1.6mm"` 这类带单位字符串:
+
+```python
+hfss.modeler.model_units = "mm"
+hfss.lumped_port(
+    assignment=port_sheet.name,
+    reference=ground.name,
+    create_port_sheet=False,
+    integration_line=[[port_x, 0.0, z0], [port_x, 0.0, z1]],
+    impedance=50,
+    name="P1",
+    renormalize=True,
+)
+```
+
 ### 5.4 波端口(Wave Port)—— 波导/微带馈线常用
 
 ```python
@@ -211,7 +226,7 @@ setup = hfss.create_setup(
 )
 
 # 离散点扫频(精确,慢)
-sweep_disc = setup.create_linear_count_sweep(
+sweep_disc = setup.create_frequency_sweep(
     unit="GHz", start_frequency=2.0, stop_frequency=3.0,
     num_of_freq_points=21,
     name="SweepDisc",
@@ -219,7 +234,7 @@ sweep_disc = setup.create_linear_count_sweep(
 )
 
 # 插值扫频(快,推荐)
-sweep_interp = setup.create_linear_count_sweep(
+sweep_interp = setup.create_frequency_sweep(
     unit="GHz", start_frequency=2.0, stop_frequency=3.0,
     num_of_freq_points=401,
     name="SweepInterp",
@@ -227,7 +242,7 @@ sweep_interp = setup.create_linear_count_sweep(
 )
 
 # 快速扫频(单点 + 微扰,极快但只在小带宽精确)
-sweep_fast = setup.create_linear_count_sweep(
+sweep_fast = setup.create_frequency_sweep(
     unit="GHz", start_frequency=2.4, stop_frequency=2.5,
     num_of_freq_points=101,
     name="SweepFast",
@@ -319,14 +334,16 @@ ff = hfss.post.get_far_field_data(
     domain="Infinite_Sphere",
 )
 
-# 3D 增益图(导出到 png)
-hfss.post.create_3d_plot(
-    plot_name="Gain3D",
-    solution=hfss.nominal_adaptive,
-    quantity_name="GainTotal",
-    primary_sweep="Phi",
-    secondary_sweep="Theta",
+# non-graphical 批处理下,比 create_3d_plot 更稳:直接读远场矩阵
+ff3d = hfss.post.get_solution_data(
+    expressions=["GainTotal"],
+    setup_sweep_name="Setup1 : SweepInterp",
+    variations={"Freq": ["2.45GHz"], "Theta": ["All"], "Phi": ["All"]},
+    primary_sweep_variable="Phi",
+    context="Infinite_Sphere",
+    report_category="Far Fields",
 )
+# GainTotal 为线性值,转 dBi 用 10*np.log10(gain_lin)
 ```
 
 ### 8.4 关键指标

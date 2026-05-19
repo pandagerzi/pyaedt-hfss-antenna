@@ -68,6 +68,67 @@ def plot_polar(theta_deg: np.ndarray, gain_db: np.ndarray, title: str,
     plt.close(fig)
 
 
+def export_gain_map(hfss: Hfss, sweep_label: str) -> tuple[float, float, float] | None:
+    """Read a full theta/phi far-field matrix and export CSV + heatmap.
+
+    This is more reliable than GUI-backed create_3d_plot/export image calls in
+    non_graphical=True batch runs.
+    """
+    data = hfss.post.get_solution_data(
+        expressions=["GainTotal"],
+        setup_sweep_name=sweep_label,
+        variations={"Freq": [TARGET_FREQ], "Theta": ["All"], "Phi": ["All"]},
+        primary_sweep_variable="Phi",
+        context=INFINITE_SPHERE_NAME,
+        report_category="Far Fields",
+    )
+    if data is None or isinstance(data, bool):
+        return None
+
+    matrix = data.full_matrix_real_imag[0]["GainTotal"]
+    names = list(data.variations[0].keys()) + list(data.intrinsics.keys())
+    theta_col = names.index("Theta")
+    phi_col = names.index("Phi")
+    gain_col = matrix.shape[1] - 1
+
+    theta = np.array(sorted(set(matrix[:, theta_col])), dtype=float)
+    phi = np.array(sorted(set(matrix[:, phi_col])), dtype=float)
+    gain_db = np.full((len(theta), len(phi)), np.nan)
+    theta_lookup = {value: idx for idx, value in enumerate(theta)}
+    phi_lookup = {value: idx for idx, value in enumerate(phi)}
+
+    for row in matrix:
+        gain_lin = float(row[gain_col])
+        if gain_lin > 0.0 and np.isfinite(gain_lin):
+            gain_db[theta_lookup[row[theta_col]], phi_lookup[row[phi_col]]] = 10.0 * np.log10(gain_lin)
+
+    finite = gain_db[np.isfinite(gain_db)]
+    if finite.size == 0:
+        return None
+
+    csv_path = EXPORT_DIR / "ff_gain_3d.csv"
+    with csv_path.open("w", encoding="utf-8", newline="") as f:
+        f.write("theta_deg,phi_deg,gain_dBi\n")
+        for ti, theta_value in enumerate(theta):
+            for pi, phi_value in enumerate(phi):
+                f.write(f"{theta_value},{phi_value},{gain_db[ti, pi]}\n")
+
+    clean_gain = np.nan_to_num(gain_db, nan=float(np.nanmin(finite)))
+    fig, ax = plt.subplots(figsize=(7.2, 4.2))
+    mesh = ax.pcolormesh(phi, theta, clean_gain, shading="auto", cmap="viridis")
+    fig.colorbar(mesh, ax=ax, label="Gain (dBi)")
+    ax.set_xlabel("Phi (deg)")
+    ax.set_ylabel("Theta (deg)")
+    ax.set_title(f"3D far-field gain map @ {TARGET_FREQ}")
+    fig.tight_layout()
+    fig.savefig(EXPORT_DIR / "ff_gain_3d.png", dpi=180)
+    plt.close(fig)
+
+    peak_index = int(np.nanargmax(gain_db))
+    theta_index, phi_index = np.unravel_index(peak_index, gain_db.shape)
+    return float(gain_db[theta_index, phi_index]), float(theta[theta_index]), float(phi[phi_index])
+
+
 def main() -> None:
     EXPORT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -119,6 +180,8 @@ def main() -> None:
             domain=INFINITE_SPHERE_NAME,
             variations={"Freq": [TARGET_FREQ], "Phi": ["90deg"]},
         )
+        if ff_h is None:
+            raise RuntimeError("H-plane far-field 取数据失败,检查 setup/sphere/freq")
         theta_h = np.array(ff_h.primary_sweep_values, dtype=float)
         g_h_lin = np.array(ff_h.data_real("GainTotal"), dtype=float)
         g_h_db = 10.0 * np.log10(np.maximum(g_h_lin, 1e-12))
@@ -148,23 +211,13 @@ def main() -> None:
         print(f"  tot efficiency : {tot_eff:.3f}  ({tot_eff*100:.1f} %)")
         print(f"  outputs in     : {EXPORT_DIR}")
 
-        # === 4) 3D 方向图导出(可选,在 GUI 才看得到的话用 export_image) ===
+        # === 4) 3D 方向图矩阵导出(non_graphical 下比 GUI 截图稳定) ===
         try:
-            hfss.post.create_3d_plot(
-                plot_name="Gain3D",
-                solution=hfss.nominal_adaptive,
-                quantity_name="GainTotal",
-                primary_sweep="Phi",
-                secondary_sweep="Theta",
-            )
-            hfss.post.export_field_jpg(
-                file_name=str(EXPORT_DIR / "gain_3d.jpg"),
-                plot_name="Gain3D",
-                project_path=str(EXPORT_DIR),
-            )
+            peak = export_gain_map(hfss, sweep_label)
+            if peak:
+                print(f"  3D peak gain   : {peak[0]:.2f} dBi at theta={peak[1]:.1f}, phi={peak[2]:.1f}")
         except Exception as e:
-            # 3D 导出依赖 GUI 渲染,non_graphical 下可能失败 — 不致命
-            print(f"[warn] 3D plot export skipped: {e}")
+            print(f"[warn] 3D far-field matrix export skipped: {e}")
 
         hfss.save_project()
 

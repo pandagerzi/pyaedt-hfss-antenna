@@ -66,7 +66,7 @@ def ensure_setup_and_sweep(hfss: Hfss) -> None:
         setup.update()
 
     if not any(sw.name == SWEEP_NAME for sw in setup.sweeps):
-        setup.create_linear_count_sweep(
+        setup.create_frequency_sweep(
             unit="GHz",
             start_frequency=FREQ_START_GHZ,
             stop_frequency=FREQ_STOP_GHZ,
