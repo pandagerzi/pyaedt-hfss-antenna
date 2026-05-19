@@ -94,6 +94,8 @@ description: 用 PyAEDT 驱动 Ansys HFSS / AEDT 完成天线与 RF 仿真自动
 python scripts/check_env.py --init
 ```
 
+`local.config.yaml` 还应记录操作系统和路径风格。Windows/Linux/macOS 的 AEDT 可用性、路径格式和 gRPC/COM 能力不同;如果当前 OS 与配置里记录的不一致,先重新初始化配置。
+
 ### 关键原则
 
 - **先小后大**:第一次跑任何脚本,把网格 `MaximumPasses` 设成 3-5,扫频点设成 21,先跑通流水线再加密。一次到位会浪费几小时。

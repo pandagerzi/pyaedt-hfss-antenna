@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import copy
 import os
+import platform
 import sys
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,11 @@ LOCAL_CONFIG = SKILL_ROOT / "local.config.yaml"
 EXAMPLE_CONFIG = SKILL_ROOT / "config.example.yaml"
 
 DEFAULT_CONFIG: dict[str, dict[str, Any]] = {
+    "system": {
+        "os": platform.system(),
+        "release": platform.release(),
+        "path_style": "windows" if os.name == "nt" else "posix",
+    },
     "aedt": {
         "exe": "",
         "version": "",
@@ -86,7 +92,7 @@ def save_config(config: dict[str, dict[str, Any]], path: Path = LOCAL_CONFIG) ->
         "# This file is ignored by Git because paths differ between machines.",
         "",
     ]
-    for section in ("aedt", "python", "runtime"):
+    for section in ("system", "aedt", "python", "runtime"):
         lines.append(f"{section}:")
         for key, value in config.get(section, {}).items():
             lines.append(f"  {key}: {dump_scalar(value)}")
@@ -138,6 +144,10 @@ def detect_aedt_candidates() -> list[tuple[str, Path]]:
 
 def apply_detected_defaults(config: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
     updated = copy.deepcopy(config)
+    updated.setdefault("system", {})
+    updated["system"]["os"] = platform.system()
+    updated["system"]["release"] = platform.release()
+    updated["system"]["path_style"] = "windows" if os.name == "nt" else "posix"
     if not updated["python"].get("exe"):
         updated["python"]["exe"] = sys.executable
 
@@ -155,6 +165,10 @@ def apply_detected_defaults(config: dict[str, dict[str, Any]]) -> dict[str, dict
 
 def validate_config(config: dict[str, dict[str, Any]]) -> list[str]:
     errors: list[str] = []
+    configured_os = str(config.get("system", {}).get("os") or "").strip()
+    current_os = platform.system()
+    if configured_os and configured_os != current_os:
+        errors.append(f"Config was created for {configured_os}, current OS is {current_os}")
     aedt_raw = str(config.get("aedt", {}).get("exe") or "").strip()
     python_raw = str(config.get("python", {}).get("exe") or "").strip()
     if not aedt_raw:

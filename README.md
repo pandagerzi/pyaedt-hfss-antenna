@@ -143,6 +143,7 @@ python ~/.claude/skills/pyaedt-hfss-antenna/scripts/check_env.py
 
 --- Local runtime config ---
   file : .../pyaedt-hfss-antenna/local.config.yaml
+  os   : Windows 11 (windows)
   AEDT : D:/ANSYS Inc/v261/AnsysEM/ansysedt.exe
   ver  : 2026.1
   py   : D:/Anaconda/envs/HFFS_Agent/python.exe
@@ -167,6 +168,11 @@ pip install "pyaedt[all]"
 示例:
 
 ```yaml
+system:
+  os: "Windows"
+  release: "11"
+  path_style: "windows"
+
 aedt:
   exe: "D:/ANSYS Inc/v261/AnsysEM/ansysedt.exe"
   version: "2026.1"
@@ -198,6 +204,8 @@ python scripts/env_config.py --validate
 如果你在没有交互输入的后台环境里运行 `--init`,脚本会停止并提示你到终端里重新运行,不会写入半坏的配置。
 
 agent 使用这个 skill 时,如果发现 `local.config.yaml` 不存在或路径无效,应先运行 `scripts/check_env.py --init` 并向使用者询问正确路径。
+
+`local.config.yaml` 也会记录操作系统信息,例如 `Windows 11` 和 `path_style: windows`。如果把 skill 换到 Linux/远程服务器/macOS 机器上,不要复用旧机器配置,直接重新运行 `--init`。macOS 没有原生 AEDT,通常只适合记录本地 Python 和远程 gRPC 连接信息。
 
 ---
 

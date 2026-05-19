@@ -167,6 +167,7 @@ def print_local_config_status() -> None:
     errors = validate_config(config)
     print("\n--- Local runtime config ---")
     print(f"  file : {LOCAL_CONFIG}")
+    print(f"  os   : {config['system'].get('os')} {config['system'].get('release')} ({config['system'].get('path_style')})")
     print(f"  AEDT : {config['aedt'].get('exe')}")
     print(f"  ver  : {config['aedt'].get('version')}")
     print(f"  py   : {config['python'].get('exe')}")

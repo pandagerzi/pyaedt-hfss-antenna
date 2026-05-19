@@ -2,6 +2,11 @@
 # Copy to local.config.yaml or run:
 #   python scripts/check_env.py --init
 
+system:
+  os: "Windows"
+  release: "11"
+  path_style: "windows"
+
 aedt:
   exe: "D:/ANSYS Inc/v261/AnsysEM/ansysedt.exe"
   version: "2026.1"
